@@ -46,6 +46,7 @@ const CONFIG = {
     alertTitle: '演示公告',
     alertContent: '这是 **Glassmorphism** 主题的演示数据，来自本地 mock API。',
     homepageMultiPingCount: 4,
+    ...(process.env.WIDE === '1' ? { wideScreenEnabled: true } : {}),
   },
   verified: false,
   turnstile_verified: null,
@@ -362,6 +363,7 @@ function withWindow(server, index) {
   const points = 20
   return {
     ...server,
+    ...(process.env.TRAFFIC_BASE ? { traffic_base: Number(process.env.TRAFFIC_BASE) } : {}),
     id: `${server.id}${SITE_TAG}`,
     ...pingFields(index),
     ping: probeValues(index, points),

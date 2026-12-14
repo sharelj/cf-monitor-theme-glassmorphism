@@ -294,6 +294,7 @@ export function mapServer(server: CfServer, siteIndex: number, sitesCount: numbe
     traffic_limit: parseTrafficLimit(server.traffic_limit),
     traffic_limit_type: trafficCalcType(server.traffic_calc_type),
     traffic_reset_day: numberOr(server.reset_day),
+    traffic_base: Number(server.traffic_base) === 1000 ? 1000 : 1024,
     created_at: '',
     updated_at: '',
     ipv4_reachable: flagValue(server.ip_v4),
@@ -320,15 +321,18 @@ export function serverToStatus(server: CfServer, client: Client, lines: ProbeLin
   for (const line of lines) {
     const raw = probeValue(server[`ping_${line.key}`])
     const rawLoss = probeValue(server[`loss_${line.key}`])
-    // 三态：false / 缺失 = 未配置，不显示；null = 本轮超时；0 是有效值
+    // 三态：false / 缺失 = 未配置，不显示；null / 负数 / loss>=100 = 本轮超时；0 是有效值
     if (raw === false || raw === undefined)
       continue
+    const timedOut = raw === null
+      || (typeof raw === 'number' && raw < 0)
+      || (typeof rawLoss === 'number' && rawLoss >= 100)
     ping[line.key] = {
       name: line.name,
-      latest: raw === null ? -1 : raw,
+      latest: timedOut ? -1 : raw as number,
       loss: typeof rawLoss === 'number' ? rawLoss : Number.NaN,
       configured: true,
-      timed_out: raw === null,
+      timed_out: timedOut,
     }
   }
   return {
@@ -403,6 +407,12 @@ export function historyToPingRecords(rows: CfHistoryRow[], client: Client, lines
   const records: PingRecord[] = []
   const usable = (Array.isArray(rows) ? rows : []).filter(row => Number.isFinite(numberOr(row.timestamp, Number.NaN)))
   const sorted = [...usable].sort((a, b) => numberOr(a.timestamp, 0) - numberOr(b.timestamp, 0))
+  // 探测间隔取历史点的中位间距，不再固定 60 秒（Hub 的 step / 上报间隔不同）
+  const gaps = sorted.slice(1)
+    .map((row, index) => numberOr(row.timestamp, 0) - numberOr(sorted[index]!.timestamp, 0))
+    .filter(gap => gap > 0)
+    .sort((a, b) => a - b)
+  const probeInterval = Math.max(1, Math.round((gaps[Math.floor((gaps.length - 1) / 2)] ?? 60_000) / 1000))
 
   const tasks = lines.flatMap((line): PingTaskInfo[] => {
     const values: number[] = []
@@ -420,7 +430,10 @@ export function historyToPingRecords(rows: CfHistoryRow[], client: Client, lines
         continue
       if (rawPing !== undefined || rawLoss !== undefined)
         sawValue = true
-      if (rawPing === null) {
+      const rowTimedOut = rawPing === null
+        || (typeof rawPing === 'number' && rawPing < 0)
+        || (typeof rawLoss === 'number' && rawLoss >= 100)
+      if (rowTimedOut) {
         timedOut = true
         latest = -1
       }
@@ -431,14 +444,14 @@ export function historyToPingRecords(rows: CfHistoryRow[], client: Client, lines
       }
       if (typeof rawLoss === 'number')
         lossLatest = rawLoss
-      // 延迟缺测时不补点：只有明确超时（null）才画成超时
+      // 延迟缺测时不补点：只有明确超时（null / 负数 / loss 100）才画成超时断点
       if (rawPing === undefined)
         continue
       records.push({
         client: client.uuid,
         task_id: line.id,
         time: isoTime(numberOr(row.timestamp, 0)),
-        value: typeof rawPing === 'number' ? rawPing : -1,
+        value: rowTimedOut ? -1 : rawPing as number,
         ...(typeof rawLoss === 'number' ? { monitor_bucket_loss: rawLoss, monitor_window_loss: rawLoss } : {}),
       })
     }
@@ -450,7 +463,7 @@ export function historyToPingRecords(rows: CfHistoryRow[], client: Client, lines
       id: line.id,
       key: line.key,
       name: line.name,
-      interval: 60,
+      interval: probeInterval,
       loss: lossLatest ?? Number.NaN,
       clients: [client.uuid],
       configured: true,

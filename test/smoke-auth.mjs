@@ -10,7 +10,11 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const shots = path.join(rootDir, 'test', 'screenshots')
 fs.mkdirSync(shots, { recursive: true })
 
-const executablePath = process.env.CHROMIUM_PATH || `${process.env.HOME}/Library/Caches/ms-playwright/chromium-1208/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`
+const executablePath = [
+  process.env.CHROMIUM_PATH,
+  `${process.env.HOME}/Library/Caches/ms-playwright/chromium-1208/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].filter(Boolean).find(candidate => fs.existsSync(candidate))
 const results = []
 function check(name, ok, detail = '') {
   results.push({ name, ok, detail })

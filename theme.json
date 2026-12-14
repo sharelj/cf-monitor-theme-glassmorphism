@@ -2,7 +2,7 @@
   "name": "Glassmorphism · 玻璃拟态",
   "short": "glassmorphism",
   "description": "CF Server Monitor 玻璃拟态主题：地球视图、多线路延迟、负载与费用概览。",
-  "version": "2.1.3",
+  "version": "2.2.0",
   "author": "Gongsc",
   "url": "https://github.com/Gongsc/Theme-Glassmorphism",
   "config": [
@@ -97,6 +97,13 @@
       ],
       "help": "从高密度 mini 到宽松 large；默认 compact。",
       "label": "节点卡片尺寸"
+    },
+    {
+      "key": "wideScreenEnabled",
+      "type": "boolean",
+      "default": false,
+      "help": "在宽屏设备上铺开首页和服务器详情页。首页总览卡片与地球或地图并排显示。",
+      "label": "宽屏模式"
     },
     {
       "key": "siteIconUrl",

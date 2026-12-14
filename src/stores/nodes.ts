@@ -62,6 +62,8 @@ export interface NodeData {
   traffic_limit_type: TrafficLimitType
   /** Hub 每月流量重置日（1-31）；0 表示未设置 */
   traffic_reset_day?: number
+  /** 流量展示进制：1000 或 1024 */
+  traffic_base?: number
   created_at: string
   updated_at: string
   // Status 信息
@@ -231,6 +233,7 @@ const useNodesStore = defineStore('nodes', () => {
       traffic_limit: client.traffic_limit,
       traffic_limit_type: client.traffic_limit_type as TrafficLimitType,
       traffic_reset_day: client.traffic_reset_day ?? 0,
+      traffic_base: client.traffic_base === 1000 ? 1000 : 1024,
       created_at: client.created_at,
       updated_at: client.updated_at,
       // Status 默认值
@@ -395,6 +398,9 @@ const useNodesStore = defineStore('nodes', () => {
     const trafficResetDay = client.traffic_reset_day ?? 0
     if (node.traffic_reset_day !== trafficResetDay)
       node.traffic_reset_day = trafficResetDay
+    const trafficBase = client.traffic_base === 1000 ? 1000 : 1024
+    if (node.traffic_base !== trafficBase)
+      node.traffic_base = trafficBase
     if (node.created_at !== client.created_at)
       node.created_at = client.created_at
     if (node.updated_at !== client.updated_at)

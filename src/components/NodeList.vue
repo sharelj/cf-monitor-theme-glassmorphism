@@ -23,6 +23,7 @@ interface ColumnConfig {
   key: string
   label: string
   width: string | number
+  wideWidth?: string
   sortable: boolean
 }
 
@@ -64,14 +65,14 @@ const showPrice = computed(() => appStore.privateFeaturesAllowed || appStore.sho
 const baseColumns: ColumnConfig[] = [
   { key: 'status', label: '状态', width: '40px', sortable: false },
   { key: 'os', label: '系统', width: '44px', sortable: false },
-  { key: 'name', label: '节点', width: 'minmax(180px, 0.85fr)', sortable: true },
-  { key: 'metadata', label: '信息', width: 'minmax(240px, 1.1fr)', sortable: false },
-  { key: 'uptime', label: '运行时间', width: '116px', sortable: true },
-  { key: 'cpu', label: 'CPU', width: '100px', sortable: false },
-  { key: 'mem', label: '内存', width: '100px', sortable: false },
-  { key: 'disk', label: '硬盘', width: '100px', sortable: false },
-  { key: 'traffic', label: '流量', width: '104px', sortable: false },
-  { key: 'rate', label: '速率', width: '88px', sortable: true },
+  { key: 'name', label: '节点', width: 'minmax(180px, 0.85fr)', wideWidth: 'clamp(180px, 18%, 320px)', sortable: true },
+  { key: 'metadata', label: '信息', width: 'minmax(240px, 1.1fr)', wideWidth: 'clamp(200px, 14%, 240px)', sortable: false },
+  { key: 'uptime', label: '运行时间', width: '116px', wideWidth: 'minmax(116px, 1.15fr)', sortable: true },
+  { key: 'cpu', label: 'CPU', width: '100px', wideWidth: 'minmax(100px, 1fr)', sortable: false },
+  { key: 'mem', label: '内存', width: '100px', wideWidth: 'minmax(100px, 1fr)', sortable: false },
+  { key: 'disk', label: '硬盘', width: '100px', wideWidth: 'minmax(100px, 1fr)', sortable: false },
+  { key: 'traffic', label: '流量', width: '104px', wideWidth: 'minmax(104px, 1.15fr)', sortable: false },
+  { key: 'rate', label: '速率', width: '88px', wideWidth: 'minmax(88px, 0.9fr)', sortable: true },
 ]
 
 const columns = computed(() => baseColumns.filter(col => col.key !== 'metadata' || appStore.nodeListMetadataEnabled))
@@ -160,7 +161,7 @@ const renderedRows = computed(() => shouldVirtualizeNodes.value
   ? virtualRows.value
   : sortedNodes.value.map((node, index) => ({ data: node, index })))
 const nodeRowsViewportBind = computed(() => shouldVirtualizeNodes.value ? virtualContainerProps : {})
-const nodeRowsViewportClass = computed(() => shouldVirtualizeNodes.value ? 'max-h-[min(72vh,54rem)] overflow-y-auto pr-1' : '')
+const nodeRowsViewportClass = computed(() => shouldVirtualizeNodes.value ? 'max-h-[min(72vh,54rem)] overflow-y-auto [scrollbar-gutter:stable]' : '')
 const nodeRowsContainerComponent = computed(() => shouldVirtualizeNodes.value ? 'div' : TransitionGroup)
 const nodeRowsContainerBind = computed(() => {
   if (shouldVirtualizeNodes.value) {
@@ -180,13 +181,15 @@ const nodeRowsContainerBind = computed(() => {
 })
 
 const formatBytes = (bytes: number) => formatBytesWithConfig(bytes, appStore.byteDecimals)
+const formatTrafficBytes = (bytes: number, node: { traffic_base?: number }) => formatBytesWithConfig(bytes, appStore.byteDecimals, node.traffic_base)
 const formatBytesPerSecond = (bytes: number) => formatBytesPerSecondWithConfig(bytes, appStore.byteDecimals)
 const formatUptime = (seconds: number) => formatUptimeWithFormat(seconds, 'hour')
 
 const columnKeys = computed(() => columns.value.map(c => c.key))
 
 const gridStyle = computed(() => ({
-  gridTemplateColumns: columns.value.map(c => c.width).join(' '),
+  '--node-list-columns': columns.value.map(col => col.width).join(' '),
+  '--node-list-wide-columns': columns.value.map(col => col.wideWidth ?? col.width).join(' '),
 }))
 
 const offlineOverlayContentStyle = computed(() => {
@@ -344,9 +347,12 @@ function buildNodeMetadataItems(node: NodeData): NodeMetadataItem[] {
 
 <template>
   <div class="overflow-x-auto overflow-y-hidden min-w-0 p-1 -m-1">
-    <div class="min-w-fit w-full flex flex-col gap-1">
+    <div class="min-w-fit w-full flex flex-col gap-1" :class="appStore.wideScreenEnabled && 'node-list--wide'" :style="gridStyle">
       <!-- 表头 -->
-      <div class="grid px-2.5 py-2 bg-background/70 rounded-lg backdrop-blur-sm gap-2" :style="gridStyle">
+      <div
+        class="node-list-grid grid px-2.5 py-2 bg-background/70 rounded-lg backdrop-blur-sm gap-2"
+        :class="shouldVirtualizeNodes && 'overflow-hidden [scrollbar-gutter:stable]'"
+      >
         <div
           v-for="col in columns" :key="col.key"
           :class="[col.sortable ? 'cursor-pointer select-none' : '', ['status', 'os'].includes(col.key) ? 'text-center' : 'text-left']"
@@ -372,7 +378,7 @@ function buildNodeMetadataItems(node: NodeData): NodeMetadataItem[] {
             @click="handleClick(node)"
             @keydown="handleRowKeydown($event, node)"
           >
-            <div class="grid gap-2 items-center overflow-hidden" :style="gridStyle">
+            <div class="node-list-grid grid gap-2 items-center overflow-hidden">
               <template v-for="col in columns" :key="col.key">
                 <!-- 在线状态指示器 -->
                 <div v-if="col.key === 'status'" class="flex justify-center">
@@ -515,7 +521,7 @@ function buildNodeMetadataItems(node: NodeData): NodeMetadataItem[] {
                 <div
                   v-else-if="col.key === 'traffic'"
                   class="group min-w-0"
-                  :title="`↑ ${formatBytes(node.net_total_up ?? 0)}\n↓ ${formatBytes(node.net_total_down ?? 0)}`"
+                  :title="`↑ ${formatTrafficBytes(node.net_total_up ?? 0, node)}\n↓ ${formatTrafficBytes(node.net_total_down ?? 0, node)}`"
                 >
                   <div class="space-y-1 w-full">
                     <div class="text-[11px] font-medium text-foreground/75 truncate">
@@ -523,8 +529,8 @@ function buildNodeMetadataItems(node: NodeData): NodeMetadataItem[] {
                         {{ getTrafficUsedPercentage(node).toFixed(1) }}%
                       </span>
                       <span class="hidden group-hover:inline">
-                        {{ formatBytes(getTrafficUsed(node)) }} /
-                        <template v-if="hasTrafficLimit(node)">{{ formatBytes(node.traffic_limit) }}</template>
+                        {{ formatTrafficBytes(getTrafficUsed(node), node) }} /
+                        <template v-if="hasTrafficLimit(node)">{{ formatTrafficBytes(node.traffic_limit, node) }}</template>
                         <template v-else>∞</template>
                       </span>
                     </div>
@@ -553,10 +559,10 @@ function buildNodeMetadataItems(node: NodeData): NodeMetadataItem[] {
             </div>
 
             <div
-              v-if="!node.online" class="absolute inset-0 z-2 p-2 bg-background/10 rounded-lg flex items-center"
+              v-if="!node.online" class="absolute inset-0 z-2 px-2.5 py-2 bg-background/10 rounded-lg flex items-center"
               aria-hidden="true"
             >
-              <div class="grid gap-2 items-center justify-center" :style="gridStyle">
+              <div class="node-list-grid grid w-full min-w-0 gap-2 items-center">
                 <div class="h-full space-y-1" :style="offlineOverlayContentStyle">
                   <div class="text-sm font-semibold truncate">
                     <span class="text-destructive">离线</span> {{ node.name }}
@@ -575,6 +581,16 @@ function buildNodeMetadataItems(node: NodeData): NodeMetadataItem[] {
 </template>
 
 <style scoped>
+.node-list-grid {
+  grid-template-columns: var(--node-list-columns);
+}
+
+@media (min-width: 80rem) {
+  .node-list--wide .node-list-grid {
+    grid-template-columns: var(--node-list-wide-columns);
+  }
+}
+
 .node-row-switch-enter-active,
 .node-row-switch-leave-active {
   transition:

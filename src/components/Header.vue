@@ -10,6 +10,8 @@ import { useAppStore } from '@/stores/app'
 import { getPrimarySite } from '@/cfsm/session'
 import faviconUrl from '@/assets/favicon.svg'
 
+defineProps<{ wideLayout: boolean }>()
+
 const router = useRouter()
 const appStore = useAppStore()
 const { pageVisible: assetPageVisible } = useAssetSettings()
@@ -110,7 +112,7 @@ const sitename = computed(() => appStore.publicSettings?.sitename || 'Monitor')
     class="app-header transition-all duration-200 top-0 sticky z-10 border-b border-transparent"
     :class="isScrolled ? '!border-slate-500/10 backdrop-blur-lg' : 'bg-transparent'"
   >
-    <div data-app-header-content class="app-header-content flex-between h-14 max-w-[1280px] mx-auto">
+    <div data-app-header-content class="app-header-content flex-between h-14 mx-auto" :class="!wideLayout && 'max-w-[1280px]'">
       <div class="flex items-center gap-3 cursor-pointer" @click="router.push('/')">
         <!-- 图标自带圆角玻璃底，不再套圆形头像裁切 -->
         <img :src="siteFavicon" :alt="sitename" class="size-8 shrink-0 object-contain" width="32" height="32" @error="onSiteIconError">

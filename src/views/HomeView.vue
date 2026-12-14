@@ -369,12 +369,16 @@ function setNodeViewMode(mode: 'card' | 'list') {
 
 const nodeCardGridClass = computed(() => {
   const sizeClass: Record<typeof appStore.nodeCardSize, string> = {
-    mini: 'gap-3 sm:grid-cols-[repeat(auto-fill,minmax(270px,1fr))]',
-    compact: 'gap-3 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]',
-    comfortable: 'gap-4 sm:grid-cols-[repeat(auto-fill,minmax(360px,1fr))]',
-    large: 'gap-5 sm:grid-cols-[repeat(auto-fill,minmax(420px,1fr))]',
+    mini: 'gap-3 [--node-card-min-width:270px]',
+    compact: 'gap-3 [--node-card-min-width:300px]',
+    comfortable: 'gap-4 [--node-card-min-width:360px]',
+    large: 'gap-5 [--node-card-min-width:420px]',
   }
-  return ['grid grid-cols-1', sizeClass[appStore.nodeCardSize]]
+  return [
+    'grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(var(--node-card-min-width),1fr))]',
+    sizeClass[appStore.nodeCardSize],
+    appStore.wideScreenEnabled && 'xl:grid-cols-[repeat(auto-fill,var(--node-card-min-width))] xl:justify-between',
+  ]
 })
 </script>
 

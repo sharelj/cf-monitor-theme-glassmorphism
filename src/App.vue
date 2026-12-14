@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Icon } from '@iconify/vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
@@ -18,6 +19,8 @@ import LoadingCover from './components/LoadingCover.vue'
 import Provider from './components/Provider.vue'
 
 const appStore = useAppStore()
+const route = useRoute()
+const wideLayout = computed(() => appStore.wideScreenEnabled && (route.name === 'home' || route.name === 'instance-detail'))
 useSafeAreaZoom()
 useSiteIcon()
 
@@ -101,7 +104,7 @@ onUnmounted(() => {
     >
       <LoadingCover v-if="appStore.loading" />
     </Transition>
-    <Header />
+    <Header :wide-layout="wideLayout" />
     <Transition
       :css="!appStore.disablePageAnimation"
       enter-active-class="transition-all duration-300 ease-out"
@@ -110,7 +113,7 @@ onUnmounted(() => {
     >
       <div v-if="!appStore.loading && readyToRender" class="app-shell">
         <main class="app-main overflow-hidden">
-          <div v-if="appStore.connectionError" class="relative z-10 mx-auto max-w-[1280px] px-4 pt-4">
+          <div v-if="appStore.connectionError" class="relative z-10 mx-auto px-4 pt-4" :class="!wideLayout && 'max-w-[1280px]'">
             <Alert variant="destructive" class="!pr-28 border-none bg-destructive/10 backdrop-blur-xs rounded-md">
               <Icon icon="tabler:plug-connected-x" />
               <AlertTitle>实时连接中断</AlertTitle>
@@ -123,7 +126,7 @@ onUnmounted(() => {
               </AlertAction>
             </Alert>
           </div>
-          <div class="max-w-[1280px] mx-auto">
+          <div class="mx-auto" :class="!wideLayout && 'max-w-[1280px]'">
             <RouterView v-slot="{ Component }">
               <Transition
                 :css="!appStore.disablePageAnimation"
@@ -140,7 +143,7 @@ onUnmounted(() => {
             </RouterView>
           </div>
         </main>
-        <Footer />
+        <Footer :wide-layout="wideLayout" />
       </div>
     </Transition>
     <div v-if="!appStore.loading && !configLoaded && !turnstileGate && appStore.connectionError" class="relative z-10 mx-auto max-w-[1280px] px-4 pt-6">

@@ -645,7 +645,7 @@ function getCardDefinition(key: GeneralCardKey): GeneralMetricCard {
 const PRICE_CARD_KEYS = new Set(['remainingValue', 'monthlyCost', 'yearlyCost', 'remainingValueTotal'])
 const TRAFFIC_CARD_KEYS = new Set(['totalTraffic', 'trafficQuota', 'trafficWarnings', 'trafficPeak'])
 const EXPIRE_CARD_KEYS = new Set(['expiringNodes'])
-// 站点开关（show_price / show_tf / show_expire）优先于主题卡片方案
+// 站点开关（show_price / show_tf / show_expire）与访客价格开关优先于主题卡片方案
 const visibleCards = computed(() => appStore.generalCardOrder
   .filter(key => (appStore.showPrice || !PRICE_CARD_KEYS.has(key))
     && (showPrice.value || !PRICE_CARD_KEYS.has(key))
@@ -656,6 +656,11 @@ const showEarth = computed(() => !appStore.hideEarth)
 const isTiledEarth = computed(() => showEarth.value && (appStore.earthRenderer === 'tiled' || appStore.earthRenderer === 'dots'))
 const shouldRenderHeader = computed(() => showEarth.value || visibleCards.value.length > 0)
 const hasExtraCards = computed(() => visibleCards.value.length > 6)
+const wideMetricColumns = computed(() => Math.min(visibleCards.value.length, showEarth.value ? 3 : 6))
+const wideMapMetricRows = computed(() => {
+  const count = visibleCards.value.length
+  return Math.min(count, Math.max(3, Math.ceil(count / 4)))
+})
 const wrapperClass = computed(() => {
   if (!showEarth.value)
     return 'p-4 grid grid-cols-1 gap-2 h-auto'
@@ -760,21 +765,39 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-if="shouldRenderHeader" :class="wrapperClass">
-    <NodeEarthGlobe
+  <div
+    v-if="shouldRenderHeader"
+    :class="[
+      wrapperClass,
+      appStore.wideScreenEnabled && 'summary--wide',
+      showEarth && visibleCards.length > 0 && 'summary--split',
+      isTiledEarth && 'summary--map',
+    ]"
+  >
+    <div
       v-if="showEarth"
-      :nodes="globeNodes"
-      :class="earthClass"
-    />
+      class="summary-earth"
+      :class="isTiledEarth ? 'summary-earth--map' : 'summary-earth--globe'"
+    >
+      <NodeEarthGlobe :nodes="globeNodes" :class="['summary-earth-renderer', earthClass]" />
+    </div>
 
-    <div v-if="visibleCards.length > 0" :class="cardGridClass">
+    <div
+      v-if="visibleCards.length > 0"
+      class="summary-metrics"
+      :class="[cardGridClass, showEarth && visibleCards.length === 6 && 'summary-metrics--paired']"
+      :style="{
+        '--summary-metric-columns': wideMetricColumns,
+        '--summary-map-rows': isTiledEarth ? wideMapMetricRows : undefined,
+      }"
+    >
       <CardX
         v-for="(card, index) in visibleCards"
         :key="card.key"
         :data-general-card-key="card.key"
         hoverable
         :class="[cardClass, getCardPositionClass(index), card.action && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring']"
-        content-class="h-full !p-3"
+        :content-class="['h-full !p-3', appStore.wideScreenEnabled && !isTiledEarth && 'xl:!p-4']"
         :role="card.action ? 'button' : undefined"
         :tabindex="card.action ? 0 : undefined"
         :aria-label="card.action ? `查看${card.label}明细` : undefined"
@@ -783,11 +806,13 @@ onMounted(async () => {
       >
         <div class="flex h-full flex-col justify-between gap-1">
           <div class="flex items-start justify-between gap-2">
-            <span class="text-xs font-medium tracking-wider text-muted-foreground truncate">{{ card.label }}</span>
-            <Icon
-              :icon="card.icon" :width="20" :height="20"
-              class="shrink-0 text-slate-500/20 group-hover:text-slate-500 transition-colors"
-            />
+            <span class="summary-metric-label text-xs font-medium tracking-wider text-muted-foreground truncate">{{ card.label }}</span>
+            <span class="summary-metric-icon">
+              <Icon
+                :icon="card.icon" :width="20" :height="20"
+                class="shrink-0 text-slate-500/20 group-hover:text-slate-500 transition-colors"
+              />
+            </span>
           </div>
           <DataTooltip
             as="span"
@@ -802,7 +827,7 @@ onMounted(async () => {
                 class="flex items-baseline gap-1 min-w-0"
                 :style="getMetricSwitchStyle(index)"
               >
-                <span class="text-md md:text-2xl font-bold leading-none tracking-tight truncate">
+                <span class="summary-metric-value text-md md:text-2xl font-bold leading-none tracking-tight tabular-nums truncate">
                   {{ card.value }}
                 </span>
                 <span v-if="card.unit" :class="unitClass">
@@ -834,6 +859,160 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.summary-earth,
+.summary-metric-icon {
+  display: contents;
+}
+
+@media (min-width: 80rem) {
+  .summary--wide {
+    --summary-border: var(--glass-light-border, var(--border));
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 1rem;
+    height: auto;
+    min-height: 0;
+  }
+
+  .dark .summary--wide {
+    --summary-border: var(--glass-dark-border, var(--border));
+  }
+
+  .summary--wide.summary--split {
+    grid-template-columns: minmax(0, 1fr) clamp(var(--container-md), 30%, 42rem);
+  }
+
+  .summary--wide.summary--split.summary--map {
+    grid-template-columns: minmax(0, 1fr) min(50%, 64rem);
+  }
+
+  .summary--wide .summary-metrics {
+    --summary-accent: var(--info);
+    grid-area: 1 / 1;
+    gap: 0.75rem;
+    grid-template-columns: repeat(var(--summary-metric-columns), minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: minmax(6.5rem, 1fr);
+    height: auto;
+    margin: 0;
+  }
+
+  .summary--wide .summary-metrics--paired {
+    grid-template-rows: repeat(2, minmax(6.5rem, 1fr));
+    grid-auto-flow: column;
+  }
+
+  .summary--wide.summary--map .summary-metrics {
+    grid-template-columns: none;
+    grid-template-rows: repeat(var(--summary-map-rows), minmax(4.5rem, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .summary--wide .summary-metrics > [data-general-card-key] {
+    border: 1px solid var(--summary-border);
+    border-radius: 0.875rem;
+    grid-area: auto;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .summary--wide :is([data-general-card-key='onlineNodes'], [data-general-card-key='uploadSpeed']) {
+    --summary-accent: var(--success);
+  }
+
+  .summary--wide :is([data-general-card-key='regionDistribution'], [data-general-card-key='totalTraffic']) {
+    --summary-accent: var(--chart-4);
+  }
+
+  .summary--wide .summary-metric-label {
+    font-size: 0.875rem;
+  }
+
+  .summary--wide .summary-metric-value {
+    font-size: clamp(1.5rem, 2.15vw, 2.125rem);
+  }
+
+  .summary--wide .summary-metric-icon {
+    display: grid;
+    flex: 0 0 1.875rem;
+    place-items: center;
+    height: 1.875rem;
+    border-radius: 0.5rem;
+    background-color: color-mix(in oklab, var(--summary-accent) 14%, transparent);
+  }
+
+  .summary--wide .summary-metric-icon :deep(svg) {
+    width: 1rem;
+    height: 1rem;
+    color: var(--summary-accent);
+  }
+
+  .summary--wide.summary--map .summary-metric-value {
+    font-size: clamp(1.25rem, 1.65vw, 1.75rem);
+  }
+
+  .summary--wide.summary--map .summary-metric-icon {
+    flex-basis: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .summary--wide .summary-earth {
+    position: relative;
+    grid-area: 1 / 1;
+    display: flex;
+    min-width: 0;
+    min-height: 13.75rem;
+  }
+
+  .summary--wide.summary--split .summary-earth {
+    grid-column: 2;
+  }
+
+  .summary--wide .summary-earth--globe {
+    z-index: 0;
+  }
+
+  .summary--wide .summary-earth--globe :deep(.summary-earth-renderer) {
+    /* Keep the globe behind the node list without expanding the summary row. */
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+  }
+
+  .summary--wide .summary-earth--map {
+    width: 100%;
+    max-height: 26rem;
+    aspect-ratio: 5 / 2;
+    overflow: hidden;
+    border-radius: 0.875rem;
+  }
+
+  .summary--wide.summary--split .summary-earth--map {
+    align-self: stretch;
+    max-height: none;
+  }
+
+  .summary--wide .summary-earth--map :deep(.summary-earth-renderer) {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    min-height: 0;
+    border-radius: inherit;
+  }
+
+  .summary--wide .summary-earth--map :deep(.earth-map-shell) {
+    min-height: 0;
+    border-radius: inherit;
+    grid-template-columns: minmax(0, 1fr) clamp(10rem, 24%, 13rem);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .summary--wide .summary-earth--map :deep(.earth-map) {
+    min-height: 0;
+  }
+}
+
 .metric-switch-enter-active,
 .metric-switch-leave-active {
   transition:

@@ -38,6 +38,8 @@ export interface Client {
   traffic_limit: number
   traffic_limit_type: string
   traffic_reset_day?: number
+  /** 流量展示进制：1000 或 1024（CF 未提供时按 1024） */
+  traffic_base?: number
   created_at: string
   updated_at: string
   /** 计费周期原始值（CF 的 billing_cycle 字符串） */

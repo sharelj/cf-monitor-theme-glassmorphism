@@ -943,6 +943,8 @@ const useAppStore = defineStore('app', () => {
 
   const dataUpdateInterval = computed<number>(() => readNumberSetting(themeSettings.value, 'dataUpdateInterval', 3, 1, 60))
 
+  const wideScreenEnabled = computed<boolean>(() => readBooleanSetting(themeSettings.value, 'wideScreenEnabled', false))
+
   const stopEarth = computed<boolean>(() => readBooleanSetting(themeSettings.value, 'stopEarth', false))
 
   const earthRenderer = computed<EarthRenderer>(() => {
@@ -1278,6 +1280,7 @@ const useAppStore = defineStore('app', () => {
     alertTitle,
     alertContent,
     dataUpdateInterval,
+    wideScreenEnabled,
     stopEarth,
     earthRenderer,
     hideEarth,

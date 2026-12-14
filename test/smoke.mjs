@@ -12,7 +12,11 @@ fs.mkdirSync(shots, { recursive: true })
 
 const PORT = Number(process.env.PORT || 9911)
 const BASE = `http://127.0.0.1:${PORT}`
-const executablePath = process.env.CHROMIUM_PATH || `${process.env.HOME}/Library/Caches/ms-playwright/chromium-1208/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`
+const executablePath = [
+  process.env.CHROMIUM_PATH,
+  `${process.env.HOME}/Library/Caches/ms-playwright/chromium-1208/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].filter(Boolean).find(candidate => fs.existsSync(candidate))
 
 const results = []
 function check(name, ok, detail = '') {
@@ -86,10 +90,14 @@ try {
   const barsBefore = await page.locator('.node-card').first().locator('.multi-ping-bars span').count()
   await page.screenshot({ path: path.join(shots, 'home.png'), fullPage: true })
 
-  // 详情页
+  // 详情页：等 /api/server 返回后再断言，避免慢机器误判
+  const detailResponse = page.waitForResponse(response => response.url().includes('/api/server?id='), { timeout: 20000 })
   await page.locator('.node-card').first().click()
   await page.waitForURL(/#\/server\//, { timeout: 10000 })
-  await page.waitForTimeout(2500)
+  await detailResponse
+  await page.waitForSelector('.instance-detail', { timeout: 10000 })
+  await page.waitForFunction(() => document.querySelectorAll('canvas').length >= 2, null, { timeout: 15000 })
+  await page.waitForTimeout(500)
   const detailTitle = await page.locator('main').innerText()
   check('详情页展示节点名称', detailTitle.includes('Hong Kong'), detailTitle.slice(0, 40).replace(/\n/g, ' | '))
   check('访客模式详情页价格被打码', detailTitle.includes('***') && !/HK\$88/.test(detailTitle), detailTitle.split('\n').filter(line => /\*\*\*|HK\$/.test(line)).slice(0, 3).join(' | '))

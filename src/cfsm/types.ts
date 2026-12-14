@@ -62,6 +62,7 @@ export interface CfServer {
   expire_date?: string
   traffic_limit?: string | number
   traffic_calc_type?: string
+  traffic_base?: string | number
   reset_day?: number
   report_interval?: number
   wss_report_interval?: number
